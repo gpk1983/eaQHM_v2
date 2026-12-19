@@ -1,4 +1,4 @@
-# eaqhm
+# extended Adaptive Quasi-Harmonic Model (eaQHM)
 
 Full-band AM-FM analysis and synthesis of speech with the **extended adaptive
 Quasi-Harmonic Model (eaQHM)**, in modern Python (3.10+, NumPy 2, SciPy 1.10+).
