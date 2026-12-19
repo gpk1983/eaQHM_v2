@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper below and this repository."
+title: "eaqhm: full-band eaQHM analysis and synthesis of speech in Python"
+version: 1.0.0
+authors:
+  - family-names: Kafentzis
+    given-names: George P.
+  - family-names: Antivasis
+    given-names: Panagiotis
+preferred-citation:
+  type: conference-paper
+  title: "Robust full-band adaptive sinusoidal analysis and synthesis of speech"
+  authors:
+    - family-names: Kafentzis
+      given-names: George P.
+    - family-names: Rosec
+      given-names: Olivier
+    - family-names: Stylianou
+      given-names: Yannis
+  collection-title: "Proc. IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)"
+  year: 2014
+  start: 6260
+  end: 6264
+  doi: 10.1109/ICASSP.2014.6854808

@@ -1,0 +1,53 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "eaqhm"
+version = "1.0.0"
+description = "Full-band AM-FM analysis and synthesis of speech with the extended adaptive Quasi-Harmonic Model (eaQHM)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "George P. Kafentzis" }, { name = "Panagiotis Antivasis" }]
+keywords = ["speech", "sinusoidal model", "AM-FM", "quasi-harmonic", "eaQHM", "signal processing"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Topic :: Multimedia :: Sound/Audio :: Speech",
+  "Topic :: Scientific/Engineering",
+  "Intended Audience :: Science/Research",
+]
+dependencies = ["numpy>=1.24", "scipy>=1.10"]
+
+[project.optional-dependencies]
+plot = ["matplotlib>=3.7"]
+dev = ["pytest>=7", "ruff>=0.5", "mypy>=1.8", "matplotlib>=3.7"]
+
+[project.scripts]
+eaqhm = "eaqhm.cli:main"
+
+[project.urls]
+Paper = "https://doi.org/10.1109/ICASSP.2014.6854808"
+
+[tool.hatch.build.targets.sdist]
+exclude = ["/samples", "/reference"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: full-length equivalence runs (deselect with -m 'not slow')"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "NPY"]
+ignore = ["E741"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/eaqhm/swipe.py" = ["N806"]
+"src/eaqhm/analysis.py" = ["N806"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
