@@ -1,6 +1,6 @@
-# eaqhm
+# Extended Adaptive Quasi-Harmonic Model
 
-Full-band AM-FM analysis, synthesis and **time- and pitch-scale modification** of speech with the **extended adaptive Quasi-Harmonic Model
+Full-band AM-FM analysis, synthesis and time- and pitch-scale modification of speech with the **extended adaptive Quasi-Harmonic Model
 (eaQHM)**, in modern Python (3.10+, NumPy 2, SciPy 1.10+).
 
 eaQHM represents speech as a sum of quasi-harmonic components with instantaneous amplitude, frequency and phase, and refines them iteratively by
