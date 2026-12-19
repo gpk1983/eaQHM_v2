@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "eaqhm"
-version = "1.0.0"
-description = "Full-band AM-FM analysis and synthesis of speech with the extended adaptive Quasi-Harmonic Model (eaQHM)"
+version = "1.1.0"
+description = "Full-band AM-FM analysis, synthesis and time/pitch-scale modification of speech with the extended adaptive Quasi-Harmonic Model (eaQHM)"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }

@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite the paper below and this repository."
-title: "eaqhm: full-band eaQHM analysis and synthesis of speech in Python"
-version: 1.0.0
+title: "eaqhm: full-band eaQHM analysis, synthesis and time/pitch-scale modification of speech in Python"
+version: 1.1.0
 authors:
   - family-names: Kafentzis
     given-names: George P.
