@@ -42,10 +42,11 @@ def build_parser() -> argparse.ArgumentParser:
                    help="high-pass pre-filter cut-off in Hz (default: off)")
     p.add_argument("--partials", type=int, default=0,
                    help="maximum number of components (default: from f0)")
-    p.add_argument("--fix-negative-frequencies", action="store_true",
-                   help="correct the reference's negative-frequency basis (changes output)")
-    p.add_argument("--fix-stale-f0", action="store_true",
-                   help="use each frame's own f0 in the mismatch threshold (changes output)")
+    p.add_argument("--f0-strength-threshold", type=float, default=0.3,
+                   help="interpolate f0 over SWIPE' frames weaker than this (default: 0.3)")
+    p.add_argument("--legacy", action="store_true",
+                   help="reproduce the 2021 implementation exactly (no f0 gating, "
+                        "no basis / f0 fixes, male range 70-180 Hz)")
     p.add_argument("--save-tracks", type=Path,
                    help="save a0/amplitude/frequency/phase tracks to this .npz file")
     p.add_argument("--plot", action="store_true", help="show spectrograms (needs matplotlib)")
@@ -61,7 +62,8 @@ def main(argv: list[str] | None = None) -> int:
     log = logging.getLogger("eaqhm")
 
     x, fs = read_wav(args.input)
-    config = EaQHMConfig(
+    make = EaQHMConfig.legacy if args.legacy else EaQHMConfig
+    config = make(
         step=args.step,
         max_adaptations=args.max_adaptations,
         pitch_periods=args.pitch_periods,
@@ -69,8 +71,7 @@ def main(argv: list[str] | None = None) -> int:
         full_waveform=not args.voiced_only,
         highpass_hz=args.highpass,
         n_partials=args.partials,
-        fix_negative_frequencies=args.fix_negative_frequencies,
-        fix_stale_f0=args.fix_stale_f0,
+        **({} if args.legacy else {"f0_strength_threshold": args.f0_strength_threshold}),
     )
     result = analyze(x, fs, args.gender, config)
 

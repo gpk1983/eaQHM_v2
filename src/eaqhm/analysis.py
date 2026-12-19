@@ -3,10 +3,10 @@ Quasi-Harmonic Model (eaQHM).
 
 The algorithm follows G. P. Kafentzis, O. Rosec and Y. Stylianou, "Robust
 full-band adaptive sinusoidal analysis and synthesis of speech", ICASSP 2014,
-as implemented in P. Antivasis's 2021 Python code. Default settings reproduce
-that implementation's output (SRER and waveform) to floating-point tolerance;
-see ``README.md`` for the list of behaviours that are kept for compatibility
-and the optional corrections.
+as implemented in P. Antivasis's 2021 Python code. ``EaQHMConfig.legacy()``
+reproduces that implementation's output (SRER and waveform) to floating-point
+tolerance. The default settings correct three of its defects (see
+``README.md``), which makes the adaptation work on male speech.
 """
 
 from __future__ import annotations
@@ -31,13 +31,18 @@ ComplexArray = NDArray[np.complex128]
 
 Gender = Literal["male", "female", "child", "other"]
 
-#: Pitch search ranges (Hz) used by the reference implementation.
-F0_RANGES: dict[str, tuple[float, float]] = {
+#: Pitch search ranges (Hz) of the reference implementation.
+LEGACY_F0_RANGES: dict[str, tuple[float, float]] = {
     "male": (70, 180),
     "female": (160, 300),
     "child": (300, 600),
     "other": (70, 500),
 }
+
+#: Default pitch search ranges (Hz). The male ceiling is raised from 180 Hz:
+#: male f0 often exceeds 180 Hz on stressed syllables, and estimates clipped
+#: to the ceiling (or halved) can make the first adaptation diverge.
+F0_RANGES: dict[str, tuple[float, float]] = {**LEGACY_F0_RANGES, "male": (70, 250)}
 
 _MIN_SPLINE_POINTS = 4
 _AMP_EPS = 10e-5  # regulariser of the amplitude ratio in the eaQHM basis
@@ -69,11 +74,24 @@ class EaQHMConfig:
     fix_negative_frequencies : bool
         Correct a defect of the reference code in which the negative-frequency
         half of the eaQHM basis uses time-reversed amplitude and frequency
-        tracks. Off by default (changes the output).
+        tracks. On by default; off in :meth:`legacy`.
     fix_stale_f0 : bool
         Correct a defect of the reference code in which the frequency-mismatch
         threshold of every adaptation uses the f0 of the last analysed frame
-        of the first pass instead of each frame's own f0. Off by default.
+        of the first pass instead of each frame's own f0. On by default; off
+        in :meth:`legacy`.
+    f0_strength_threshold : float or None
+        SWIPE' estimates whose pitch strength is below this value are replaced
+        by linear interpolation between the neighbouring stronger estimates
+        before the harmonic grid of the first pass is built. Without it, weak
+        frames between voiced segments take the bottom of the search range
+        (e.g. 157 -> 71 -> 177 Hz in 15 ms), the first-pass tracks swing
+        wildly there, and the first eaQHM adaptation can diverge, which stops
+        the adaptation on many male utterances. ``None`` disables it, as in
+        the reference code (see :meth:`legacy`).
+    legacy_f0_ranges : bool
+        Use the reference's pitch ranges (:data:`LEGACY_F0_RANGES`, male
+        70-180 Hz) instead of :data:`F0_RANGES` (male 70-250 Hz).
     """
 
     step: int = 15
@@ -83,8 +101,17 @@ class EaQHMConfig:
     full_waveform: bool = True
     highpass_hz: float = 0.0
     n_partials: int = 0
-    fix_negative_frequencies: bool = False
-    fix_stale_f0: bool = False
+    fix_negative_frequencies: bool = True
+    fix_stale_f0: bool = True
+    f0_strength_threshold: float | None = 0.3
+    legacy_f0_ranges: bool = False
+
+    @classmethod
+    def legacy(cls, **overrides: object) -> EaQHMConfig:
+        """Settings that reproduce the 2021 implementation exactly."""
+        base: dict[str, object] = {"fix_negative_frequencies": False, "fix_stale_f0": False,
+                                   "f0_strength_threshold": None, "legacy_f0_ranges": True}
+        return cls(**{**base, **overrides})  # type: ignore[arg-type]
 
 
 @dataclass
@@ -368,10 +395,25 @@ def _f0_on_grid(track_t: FloatArray, track_f0: FloatArray, t: FloatArray) -> Flo
     return out
 
 
-def _resolve_f0_range(gender: str | tuple[float, float]) -> tuple[float, float]:
+def gate_weak_f0(times: FloatArray, f0: FloatArray, strength: FloatArray,
+                 threshold: float) -> FloatArray:
+    """Replace f0 where ``strength < threshold`` by linear interpolation
+    between the surrounding estimates (held constant beyond the first/last).
+    Returns ``f0`` unchanged if no estimate reaches the threshold."""
+    strong = np.isfinite(f0) & (strength >= threshold)
+    if not np.any(strong):
+        return f0.copy()
+    out = f0.copy()
+    out[~strong] = np.interp(times[~strong], times[strong], f0[strong])
+    return out
+
+
+def _resolve_f0_range(gender: str | tuple[float, float],
+                      legacy: bool = False) -> tuple[float, float]:
     if isinstance(gender, tuple):
         return float(gender[0]), float(gender[1])
-    return F0_RANGES.get(gender, F0_RANGES["other"])
+    ranges = LEGACY_F0_RANGES if legacy else F0_RANGES
+    return ranges.get(gender, ranges["other"])
 
 
 # ----------------------------------------------------------------------------
@@ -414,10 +456,14 @@ def analyze(
     if cfg.highpass_hz > 0:
         s = ellip_filter(s, fs, cfg.highpass_hz)
 
-    f0_min, f0_max = _resolve_f0_range(gender)
+    f0_min, f0_max = _resolve_f0_range(gender, cfg.legacy_f0_ranges)
     pitch = swipep(s, fs, (f0_min, f0_max))
+    track_f0 = pitch.f0
+    if cfg.f0_strength_threshold is not None:
+        track_f0 = gate_weak_f0(pitch.times, pitch.f0, pitch.strength,
+                                cfg.f0_strength_threshold)
     grid_t = np.arange(0, length - 1, round(fs * 5 / 1000)) / fs
-    f0_grid = _f0_on_grid(pitch.times, pitch.f0, grid_t)
+    f0_grid = _f0_on_grid(pitch.times, track_f0, grid_t)
 
     f_max = int(fs / 2 - 200)
     k_max = cfg.n_partials if cfg.n_partials > 0 else int(round(f_max / np.min(f0_grid)) + 10)

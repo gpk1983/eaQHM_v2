@@ -3,11 +3,13 @@ adaptive Quasi-Harmonic Model."""
 
 from .analysis import (
     F0_RANGES,
+    LEGACY_F0_RANGES,
     EaQHMConfig,
     EaQHMResult,
     analyze,
     eaqhm_ls,
     frequency_mismatch,
+    gate_weak_f0,
     phase_interpolation,
     qhm_ls,
     srer,
@@ -21,6 +23,7 @@ __version__ = "1.0.0"
 
 __all__ = [
     "F0_RANGES",
+    "LEGACY_F0_RANGES",
     "EaQHMConfig",
     "EaQHMResult",
     "FrameGrid",
@@ -30,6 +33,7 @@ __all__ = [
     "detect_voiced_frames",
     "eaqhm_ls",
     "frequency_mismatch",
+    "gate_weak_f0",
     "phase_interpolation",
     "qhm_ls",
     "read_wav",
