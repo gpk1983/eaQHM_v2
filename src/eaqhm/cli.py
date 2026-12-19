@@ -1,4 +1,5 @@
-"""Command-line interface: ``eaqhm input.wav [-g female] [-o output.wav]``."""
+"""Command-line interface: ``eaqhm input.wav [-g female] [-o output.wav]
+[--time-scale B] [--pitch-scale R]``."""
 
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from pathlib import Path
 from . import __version__
 from .analysis import F0_RANGES, EaQHMConfig, analyze
 from .io import read_wav, write_wav
+from .modify import modify
 
 
 def _parse_gender(value: str) -> str | tuple[float, float]:
@@ -23,7 +25,8 @@ def _parse_gender(value: str) -> str | tuple[float, float]:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="eaqhm",
-        description="Full-band eaQHM analysis/synthesis of a mono WAV file.",
+        description="Full-band eaQHM analysis/synthesis (and optional time/pitch-scale "
+                    "modification) of a mono WAV file.",
     )
     p.add_argument("input", type=Path, help="mono WAV file")
     p.add_argument("-o", "--output", type=Path,
@@ -47,6 +50,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--legacy", action="store_true",
                    help="reproduce the 2021 implementation exactly (no f0 gating, "
                         "no basis / f0 fixes, male range 70-180 Hz)")
+    p.add_argument("--time-scale", type=float, default=1.0, metavar="BETA",
+                   help="time-scale factor: output duration = BETA x input (default: 1)")
+    p.add_argument("--pitch-scale", type=float, default=1.0, metavar="RHO",
+                   help="pitch-scale factor: output f0 = RHO x input (default: 1)")
     p.add_argument("--save-tracks", type=Path,
                    help="save a0/amplitude/frequency/phase tracks to this .npz file")
     p.add_argument("--plot", action="store_true", help="show spectrograms (needs matplotlib)")
@@ -75,10 +82,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     result = analyze(x, fs, args.gender, config)
 
-    output = args.output or args.input.with_name(f"{args.input.stem}_reconstructed.wav")
-    write_wav(output, result.reconstruction, fs)
     log.info("Signal adapted to %.6f dB SRER (adaptation %d), %.1f s",
              result.best_srer, result.n_adaptations, result.elapsed)
+    modified = args.time_scale != 1.0 or args.pitch_scale != 1.0
+    if modified:
+        y = modify(result, time_scale=args.time_scale, pitch_scale=args.pitch_scale)
+        default_name = f"{args.input.stem}_ts{args.time_scale:g}_ps{args.pitch_scale:g}.wav"
+    else:
+        y = result.reconstruction
+        default_name = f"{args.input.stem}_reconstructed.wav"
+    output = args.output or args.input.with_name(default_name)
+    write_wav(output, y, fs)
     log.info("Wrote %s", output)
     if args.save_tracks:
         import numpy as np

@@ -74,7 +74,8 @@ def _psd_specgram(x: FloatArray, nfft: int, fs: float, window: FloatArray,
     if nfft % 2 == 0:
         freqs[-1] *= -1
     times = np.arange(nfft / 2, len(x) - nfft / 2 + 1, step) / fs
-    return spec.real, freqs, times
+    return (np.asarray(spec.real, dtype=np.float64), np.asarray(freqs, dtype=np.float64),
+            np.asarray(times, dtype=np.float64))
 
 
 def _primes_upto(n: int) -> list[int]:
